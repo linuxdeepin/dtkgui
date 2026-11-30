@@ -31,6 +31,7 @@ jobs:
         run: |
           pacman -S --noconfirm --noprogressbar \
             qt5-base qt5-tools qt5-wayland qt5-svg qt5-imageformats \
+            wayland-protocols \
             extra-cmake-modules \
             gtest \
             librsvg \
@@ -44,6 +45,7 @@ jobs:
         run: |
           pacman -S --noconfirm --noprogressbar \
             qt6-base qt6-tools qt6-wayland qt6-svg qt6-imageformats \
+            wayland-protocols \
             extra-cmake-modules \
             gtest \
             librsvg \
