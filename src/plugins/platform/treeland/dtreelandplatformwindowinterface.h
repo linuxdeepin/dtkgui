@@ -116,6 +116,9 @@ public:
     bool isEnabledNoTitlebar() const override;
     bool setEnabledNoTitlebar(bool enable) override;
 
+    bool enableSystemMove() const override;
+    void setEnableSystemMove(bool enableSystemMove) override;
+
     int windowRadius() const override;
     void setWindowRadius(int windowRadius) override;
 

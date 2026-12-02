@@ -36,11 +36,15 @@ public:
     explicit MoveWindowHelper(QWindow *w);
     ~MoveWindowHelper();
 
+    bool enableSystemMove() const;
+    void setEnableSystemMove(bool enabled);
+
     static QHash<const QWindow*, MoveWindowHelper*> mapped;
 
 private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     static bool windowEvent(QWindow *w, QEvent *event);
-    void updateEnableSystemMoveFromProperty();
+    void resetGesture();
 
     QWindow *m_window;
     bool m_windowMoving;
@@ -57,30 +61,42 @@ MoveWindowHelper::MoveWindowHelper(QWindow *window)
     , m_enableSystemMove(false)
 {
     mapped[window] = this;
-    updateEnableSystemMoveFromProperty();
+    const QVariant enabled = window->property("_d_enableSystemMove");
+    m_enableSystemMove = !enabled.isValid() || enabled.toBool();
+    window->installEventFilter(this);
+    DVtableHook::overrideVfptrFun(window, qWindowEventMember(), &MoveWindowHelper::windowEvent);
 }
 
 MoveWindowHelper::~MoveWindowHelper()
 {
-    mapped.remove(static_cast<QWindow*>(parent()));
+    mapped.remove(m_window);
 }
 
-void MoveWindowHelper::updateEnableSystemMoveFromProperty()
+bool MoveWindowHelper::enableSystemMove() const
 {
-    if (!m_window) {
-        return;
-    }
-    const QVariant &v = m_window->property("_d_enableSystemMove");
+    return m_enableSystemMove;
+}
 
-    m_enableSystemMove = !v.isValid() || v.toBool();
+void MoveWindowHelper::setEnableSystemMove(bool enabled)
+{
+    m_enableSystemMove = enabled;
+    resetGesture();
+    m_window->setProperty("_d_enableSystemMove", enabled);
+}
 
-    if (m_enableSystemMove) {
-        DVtableHook::overrideVfptrFun(m_window, qWindowEventMember(), &MoveWindowHelper::windowEvent);
-    } else if (DVtableHook::hasVtable(m_window)) {
-        m_windowMoving = false;
-        m_pressPoint = QPointF();
-        DVtableHook::resetVfptrFun(m_window, qWindowEventMember());
+bool MoveWindowHelper::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::FocusOut || event->type() == QEvent::WindowDeactivate) {
+        // Qt Quick can cancel a control's grab while the button is still down.
+        resetGesture();
     }
+    return QObject::eventFilter(watched, event);
+}
+
+void MoveWindowHelper::resetGesture()
+{
+    m_windowMoving = false;
+    m_pressPoint = QPointF();
 }
 
 bool MoveWindowHelper::windowEvent(QWindow *w, QEvent *event)
@@ -95,6 +111,9 @@ bool MoveWindowHelper::windowEvent(QWindow *w, QEvent *event)
         DVtableHook::resetVtable(w);
         return D_PRIVATE_CALL(*w, QWindow_event_tag{}, event);
     }
+
+    if (!self->m_enableSystemMove)
+        return DVtableHook::callOriginalFun(w, qWindowEventMember(), event);
 
     // get touch begin position
     static bool isTouchDown = false;
@@ -135,11 +154,8 @@ bool MoveWindowHelper::windowEvent(QWindow *w, QEvent *event)
         && static_cast<QMouseEvent*>(event)->buttons() == Qt::LeftButton;
 
     if (event->type() == QEvent::MouseButtonRelease) {
-        self->m_windowMoving = false;
-        self->m_pressPoint = QPointF();
+        self->resetGesture();
     }
-
-    bool ret = DVtableHook::callOriginalFun(w, qWindowEventMember(), event);
 
     // workaround for kwin: Qt receives no release event when kwin finishes MOVE operation,
     // which makes app hang in windowMoving state. when a press happens, there's no sense of
@@ -152,6 +168,8 @@ bool MoveWindowHelper::windowEvent(QWindow *w, QEvent *event)
         self->m_pressPoint = static_cast<QMouseEvent*>(event)->globalPos();
 #endif
     }
+
+    bool ret = DVtableHook::callOriginalFun(w, qWindowEventMember(), event);
 
     if (is_mouse_move && !event->isAccepted() && !self->m_pressPoint.isNull()) {
         QMouseEvent *me = static_cast<QMouseEvent*>(event);
@@ -539,6 +557,23 @@ bool DTreeLandPlatformWindowInterface::setEnabledNoTitlebar(bool enable)
         return true;
     }
     return false;
+}
+
+bool DTreeLandPlatformWindowInterface::enableSystemMove() const
+{
+    auto *helper = MoveWindowHelper::mapped.value(m_window);
+    return helper && helper->enableSystemMove();
+}
+
+void DTreeLandPlatformWindowInterface::setEnableSystemMove(bool enableSystemMove)
+{
+    auto *helper = MoveWindowHelper::mapped.value(m_window);
+    if (!helper || helper->enableSystemMove() == enableSystemMove)
+        return;
+
+    helper->setEnableSystemMove(enableSystemMove);
+    if (m_platformHandle)
+        Q_EMIT m_platformHandle->enableSystemMoveChanged();
 }
 
 int DTreeLandPlatformWindowInterface::windowRadius() const
