@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2022 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -11,6 +11,7 @@
 #include <QIODevice>
 #include <private/qicon_p.h>
 #include "dciiconengine_p.h"
+#include "diconproxyengine_p.h"
 
 DGUI_USE_NAMESPACE
 
@@ -48,6 +49,39 @@ TEST_F(ut_DDciIconEngine, pixmap)
 
     ASSERT_FALSE(iconenginePixmap.isNull());
 }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+TEST_F(ut_DDciIconEngine, pixmapDevicePixelRatio)
+{
+    auto *engine = new DIconProxyEngine(QStringLiteral("test_selected_indicator"),
+                                        DIconTheme::DontFallbackToQIconFromTheme);
+    const QIcon icon(engine);
+    ASSERT_EQ(engine->proxyKey(), QStringLiteral("DDciIconEngine"));
+
+    const QSize logicalSize(38, 38);
+    for (const qreal dpr : {1.0, 1.25, 1.5, 2.0, 1.0}) {
+        SCOPED_TRACE(dpr);
+        const QPixmap pixmap = icon.pixmap(logicalSize, dpr, QIcon::Normal, QIcon::On);
+        ASSERT_FALSE(pixmap.isNull());
+        EXPECT_EQ(pixmap.size(), logicalSize * dpr);
+        EXPECT_DOUBLE_EQ(pixmap.devicePixelRatio(), dpr);
+    }
+
+    const qreal applicationDpr = qApp->devicePixelRatio();
+    ASSERT_GT(applicationDpr, 1.0);
+    const QPixmap pixmap = icon.pixmap(logicalSize);
+    EXPECT_EQ(pixmap.size(), logicalSize * applicationDpr);
+    EXPECT_DOUBLE_EQ(pixmap.devicePixelRatio(), applicationDpr);
+}
+#else
+TEST_F(ut_DDciIconEngine, scaledPixmapUsesDeviceSize)
+{
+    QIconEngine::ScaledPixmapArgument arg {QSize(76, 76), QIcon::Normal, QIcon::Off, 2.0, QPixmap()};
+    mIconEngine->virtual_hook(QIconEngine::ScaledPixmapHook, &arg);
+    ASSERT_FALSE(arg.pixmap.isNull());
+    EXPECT_EQ(arg.pixmap.size(), QSize(76, 76));
+}
+#endif
 
 TEST_F(ut_DDciIconEngine, paint)
 {

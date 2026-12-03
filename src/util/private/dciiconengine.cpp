@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022 - 2023 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2022 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -87,8 +87,6 @@ QSize DDciIconEngine::actualSize(const QSize &size, QIcon::Mode mode, QIcon::Sta
 
 QPixmap DDciIconEngine::pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state)
 {
-    // QIcon::pixmap has already been multiplied by the screen scaling factor
-    // so there is no need to do it again here. set radio 1.0 .
     return pixmap(size, mode, state, 1.0);
 }
 
@@ -209,7 +207,13 @@ void DDciIconEngine::virtual_hook(int id, void *data)
     case QIconEngine::ScaledPixmapHook:
         {
             QIconEngine::ScaledPixmapArgument &arg = *reinterpret_cast<QIconEngine::ScaledPixmapArgument*>(data);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+            // Qt 6.8 and later supply a logical size.
+            arg.pixmap = pixmap(arg.size, arg.mode, arg.state, arg.scale);
+#else
+            // Earlier Qt versions supply a size already scaled by the DPR.
             arg.pixmap = pixmap(arg.size, arg.mode, arg.state);
+#endif
         }
         break;
     default:
