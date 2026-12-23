@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2022 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -119,6 +119,16 @@ TEST_F(TDGuiApplicationHelper, AttributeReadOnly)
         helper->setAttribute(attribute, !oldData[attribute]);
         EXPECT_EQ(helper->testAttribute(attribute), oldData[attribute]);
     }
+}
+
+TEST_F(TDGuiApplicationHelper, IsDeepinPlatformThemeProperty)
+{
+    const QVariant oldValue = qGuiApp->property("_d_hasDeepinPlatformTheme");
+    qGuiApp->setProperty("_d_hasDeepinPlatformTheme", true);
+
+    EXPECT_TRUE(DGuiApplicationHelper::testAttribute(DGuiApplicationHelper::IsDeepinPlatformTheme));
+
+    qGuiApp->setProperty("_d_hasDeepinPlatformTheme", oldValue);
 }
 
 TEST_F(TDGuiApplicationHelper, loadTranslator)
