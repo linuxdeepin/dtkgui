@@ -1911,6 +1911,9 @@ bool DGuiApplicationHelper::testAttribute(DGuiApplicationHelper::Attribute attri
     case IsTableEnvironment:
         return QGuiApplicationPrivate::instance()->platformIntegration()->services()->desktopEnvironment().toLower().endsWith("tablet");
     case IsDeepinPlatformTheme:
+        if (qGuiApp && qGuiApp->property("_d_hasDeepinPlatformTheme").toBool()) {
+            return true;
+        }
         if (!QGuiApplicationPrivate::platform_name) {
             return false;
         }
