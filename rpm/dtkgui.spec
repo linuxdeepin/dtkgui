@@ -1,5 +1,5 @@
 Name:           dtkgui
-Version:        6.7.57
+Version:        6.7.58
 Release:        1%{?dist}
 Summary:        Deepin dtkgui
 License:        LGPLv3+
